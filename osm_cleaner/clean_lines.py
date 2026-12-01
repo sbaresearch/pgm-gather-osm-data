@@ -239,6 +239,9 @@ def _remove_lines_within_substations(lines: gpd.GeoDataFrame, subs: gpd.GeoDataF
     -------
     GeoDataFrame (GeoDataFrame): A new GeoDataFrame without lines within substation polygons.
     """
+    if subs.empty:
+        return lines
+
     lines_in_subs = gpd.sjoin(lines[["id", "geometry"]], subs, how="inner", predicate="within")["id_left"]  # pyright: ignore[reportArgumentType]
 
     lines = lines[~lines["id"].isin(lines_in_subs)]  # pyright: ignore[reportAssignmentType]
@@ -429,6 +432,10 @@ def _split_lines_over_subs(
     - Iterates over each row, which is a very slow procedure. Should be vectorized somehow.
     - Does not split short lines (i.e. lines with fewer than 4 segments).
     """
+
+    if subs.empty:
+        return lines
+
     # Translate to high resolution coordinates
     lines = lines.copy().to_crs(distance_crs)
     subs = subs.copy().to_crs(distance_crs)
@@ -577,6 +584,12 @@ def _connect_lines_to_substations(lines: gpd.GeoDataFrame, subs: gpd.GeoDataFram
     lines (GeoDataFrame): The original gdf, but with the extra columns substation_1 and substation_2, containing the
     id of the substation the line ending was inside (or NaN if the line did not end inside of a substation).
     """
+
+    if subs.empty:
+        lines["substation_1"] = None
+        lines["substation_2"] = None
+        return lines
+
     # Translate to high resolution coordinates
     lines = lines.copy().to_crs(distance_crs)
     subs = subs.copy().to_crs(distance_crs)
@@ -611,6 +624,10 @@ def _get_endpoint_sub(line, subs: gpd.GeoDataFrame, endpoint_index: int, pbar=No
 
 
 def _update_sub_voltage_from_lines(lines: gpd.GeoDataFrame, subs: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+
+    if subs.empty:
+        return subs
+
     subs = subs.copy()
 
     def extend_sub_voltage(sub):
@@ -716,6 +733,8 @@ def _add_virtual_buses(lines: gpd.GeoDataFrame, subs: gpd.GeoDataFrame) -> tuple
     virtual_subs["lon"] = virtual_subs.geometry.apply(lambda point: point.x)
     virtual_subs["lat"] = virtual_subs.geometry.apply(lambda point: point.y)
     virtual_subs["point"] = virtual_subs.geometry
+    virtual_subs["name"] = np.nan
+    virtual_subs["operator"] = np.nan
     buffer = 1e-4
 
     def poly_from_point(point):
@@ -761,6 +780,9 @@ def _merge_virtual_buses_with_substations(
     lines = lines.copy().to_crs(distance_crs)
     virtual_subs = subs[subs["type"] == "virtual_substation"].copy().to_crs(distance_crs)
     real_subs = subs[subs["type"] != "virtual_substation"].copy().to_crs(distance_crs)
+
+    if real_subs.empty:
+        return lines.to_crs(crs), subs.to_crs(crs)
 
     vsub_to_remove = []
 
@@ -1004,6 +1026,9 @@ def _remove_final_step_virtual_buses(
     This virtual bus is also removed. The incoming line is extended to the center of the substation.
     """
     virtual_subs = subs[subs["type"] == "virtual_substation"].copy()
+
+    if len(subs) == len(virtual_subs):
+        return lines, subs
 
     vsubs_to_remove = []
     with tqdm(total=len(virtual_subs), bar_format=tabbed_tqdm_format) as pbar:

@@ -18,6 +18,9 @@ def clean_gens(date: str) -> gpd.GeoDataFrame:
     way_gens = _get_way_generators(date)
     rel_gens = _get_rel_generators(date, way_gens)
 
+    if way_gens.empty and rel_gens.empty:
+        return gpd.GeoDataFrame()
+
     # Merge and batch process
     df = pd.concat([way_gens, rel_gens]).reset_index(drop=True)
 
@@ -59,6 +62,8 @@ def _get_way_generators(date: str) -> pd.DataFrame:
             way_data = json.load(f)
 
     way_df = pd.DataFrame(way_data["elements"])
+    if way_df.empty:
+        return way_df
 
     way_df["output_w"] = way_df.tags.apply(_get_output)
     way_df = way_df.dropna().reset_index(drop=True)

@@ -18,6 +18,9 @@ def clean_subs(date: str) -> gpd.GeoDataFrame:
     subs_way = _get_way_subs(date)
     subs_rel = _get_rel_subs(date)
 
+    if subs_way.empty and subs_rel.empty:
+        return gpd.GeoDataFrame()
+
     gdf = gpd.GeoDataFrame(pd.concat([subs_way, subs_rel]), geometry="polygon", crs=crs).reset_index(drop=True)
 
     vprint("\tMerging substations intersecting each other")
@@ -46,6 +49,9 @@ def _get_way_subs(date: str) -> pd.DataFrame:
             data = json.load(f)
 
     df = pd.DataFrame(data["elements"])
+
+    if df.empty:
+        return df
 
     df = _basic_process(df)
 
