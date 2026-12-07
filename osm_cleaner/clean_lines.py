@@ -52,8 +52,7 @@ def clean_lines(
     df["operator"] = df.tags.apply(lambda x: x.get("operator"))
 
     # Remove lines operated by ÖBB
-    öbb_lines = df.operator.fillna("").str.lower().str.contains("öbb")
-    df = df[~öbb_lines]
+    df = df[~df["operator"].str.lower().isin(["öbb", "österreichische bundesbahnen"])]
 
     df["name"] = df.tags.apply(lambda x: x.get("name"))
     df["circuits"] = df.tags.apply(lambda x: x.get("circuits")).astype("Int16")
